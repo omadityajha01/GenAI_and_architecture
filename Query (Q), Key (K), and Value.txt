@@ -1,0 +1,391 @@
+Bro, **Query (Q), Key (K), and Value (V)** are the heart of the self-attention mechanism. They are not magical—they are just **three different representations of the same word embedding**, each with a different purpose.
+
+Let's build the intuition.
+
+---
+
+# Imagine this sentence
+
+> **"The cat drank the milk because it was thirsty."**
+
+When the model reaches the word **"it"**, it needs to decide:
+
+* Does "it" refer to **cat**?
+* Or **milk**?
+
+Self-attention helps it answer this.
+
+---
+
+# Step 1: Every word has an embedding
+
+Suppose each embedding has 4 numbers.
+
+| Word  | Embedding |
+| ----- | --------- |
+| The   | [1,2,0,1] |
+| Cat   | [2,1,4,2] |
+| Drank | [0,3,1,2] |
+| Milk  | [5,2,1,0] |
+| It    | [2,5,3,1] |
+
+These embeddings already contain semantic information.
+
+---
+
+# Step 2: Make three copies
+
+Instead of using the embedding directly, Transformer creates
+
+* Query
+* Key
+* Value
+
+using three learned matrices.
+
+[
+Q=XW_Q
+]
+
+[
+K=XW_K
+]
+
+[
+V=XW_V
+]
+
+where
+
+* (X) = embedding matrix
+* (W_Q,W_K,W_V) = trainable weights
+
+Notice:
+
+The input is **the same embedding**.
+
+Only the weight matrix changes.
+
+So
+
+```
+Embedding
+      │
+ ┌────┼─────┐
+ │    │     │
+WQ   WK    WV
+ │    │     │
+ Q    K     V
+```
+
+---
+
+# Why three different matrices?
+
+Because they play different roles.
+
+Imagine a library.
+
+You have
+
+**Query**
+
+> "What am I looking for?"
+
+**Key**
+
+> "What information do I contain?"
+
+**Value**
+
+> "Here is my actual information."
+
+---
+
+## Query
+
+Query asks
+
+> "Which other words are important for me?"
+
+Think of it as a question.
+
+For the word **it**
+
+Query may represent
+
+> "I'm a pronoun. Find the noun I refer to."
+
+---
+
+## Key
+
+Every word has a Key saying
+
+> "This is what I represent."
+
+For example
+
+Cat's Key may say
+
+```
+animal
+living thing
+noun
+subject
+```
+
+Milk's Key may say
+
+```
+liquid
+food
+object
+```
+
+---
+
+## Value
+
+Value stores the actual information that will be passed forward.
+
+For Cat
+
+Value might encode
+
+```
+animal
+living
+singular
+```
+
+For Milk
+
+Value might encode
+
+```
+food
+drink
+liquid
+```
+
+---
+
+# How attention works
+
+Suppose we're processing **it**.
+
+We take
+
+Query(it)
+
+and compare it with every Key.
+
+```
+Q(it) ⋅ K(The)
+Q(it) ⋅ K(cat)
+Q(it) ⋅ K(drank)
+Q(it) ⋅ K(milk)
+...
+```
+
+These dot products produce similarity scores.
+
+Example
+
+| Word  | Score |
+| ----- | ----- |
+| The   | 0.1   |
+| Cat   | 9.4   |
+| Drank | 1.2   |
+| Milk  | 3.0   |
+
+Higher score = more relevant.
+
+---
+
+# Softmax
+
+Convert scores into probabilities.
+
+| Word  | Probability |
+| ----- | ----------- |
+| The   | 0.01        |
+| Cat   | 0.82        |
+| Drank | 0.04        |
+| Milk  | 0.13        |
+
+The model now believes
+
+**Cat is most important.**
+
+---
+
+# Now use the Values
+
+Notice:
+
+After deciding **who is important**, we **ignore the Keys**.
+
+Instead we combine the Values.
+
+Output
+
+```
+0.01 × Value(The)
++
+0.82 × Value(Cat)
++
+0.04 × Value(Drank)
++
+0.13 × Value(Milk)
+```
+
+This weighted sum becomes the new representation of **it**.
+
+---
+
+# Why not use Keys instead of Values?
+
+Excellent question.
+
+Keys are only used for **matching**.
+
+Think of a dictionary.
+
+```
+Word      Meaning
+
+Apple  →  Fruit
+Book   →  Reading
+Chair  →  Furniture
+```
+
+The **word** is like the Key.
+
+The **meaning** is like the Value.
+
+You search using the key.
+
+After finding it, you retrieve the value.
+
+Similarly,
+
+```
+Query
+   ↓
+compare with Keys
+   ↓
+find relevance
+   ↓
+retrieve Values
+```
+
+---
+
+# Real-life analogy
+
+Suppose you're in a classroom.
+
+Every student has
+
+```
+Name badge
+Knowledge
+```
+
+Name badge = Key
+
+Knowledge = Value
+
+You ask
+
+> "Who knows Python?"
+
+That's your Query.
+
+You compare your question with everyone's name badge/profile (Keys).
+
+Once you identify the right student,
+
+you don't take the name badge.
+
+You take their knowledge (Value).
+
+---
+
+# Mathematical view
+
+Suppose
+
+```
+Q = [2 4]
+```
+
+Three keys
+
+```
+K1=[1 2]
+K2=[5 0]
+K3=[2 2]
+```
+
+Dot products
+
+```
+Q·K1 = 10
+
+Q·K2 = 10
+
+Q·K3 = 12
+```
+
+Softmax
+
+```
+0.21
+0.21
+0.58
+```
+
+Values
+
+```
+V1=[1,0]
+
+V2=[0,1]
+
+V3=[2,3]
+```
+
+Output
+
+```
+0.21V1
++
+0.21V2
++
+0.58V3
+=
+[1.37,1.95]
+```
+
+That vector becomes the updated representation for the current word.
+
+---
+
+# One-sentence intuition
+
+* **Query (Q):** "What information am I looking for?"
+* **Key (K):** "What kind of information do I offer?"
+* **Value (V):** "Here is the actual information to pass along."
+
+So the Transformer performs:
+
+1. Convert embeddings into **Queries, Keys, and Values**.
+2. Compare **Queries** with **Keys** to compute attention scores.
+3. Apply softmax to get attention weights.
+4. Use those weights to combine the **Values**.
+5. The weighted combination becomes the new context-aware representation of each word.
+
+This is why the model can understand that **"it"** in *"The cat drank the milk because it was thirsty"* most likely refers to **the cat**, because the Query for "it" matches the Key for "cat", and the Value of "cat" is incorporated into the new representation of "it".
